@@ -11,14 +11,12 @@
 
 namespace spriebsch\filesystem;
 
-use Exception;
-
 final class FakeFile implements File
 {
     public function __construct(
         private string $filename,
         private string $content,
-        private mixed $require = null,
+        private readonly mixed $require = null,
         private readonly ?Directory $directory = null
     ) {}
 
@@ -47,24 +45,7 @@ final class FakeFile implements File
     {
         $this->ensureExists();
 
-        if ($this->require !== null) {
-            return $this->require;
-        }
-
-        if ($this->content !== null) {
-            return eval(
-            substr(
-                $this->content,
-                strlen(
-                    '<?php declare(strict_types=1);'
-                )
-            )
-            );
-        }
-
-        // @todo exception?
-
-        return null;
+        return $this->require;
     }
 
     public function load(): string
