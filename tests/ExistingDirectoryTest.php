@@ -118,6 +118,20 @@ final class ExistingDirectoryTest extends DirectoryTestCase
         $this->assertSame('safe', $target->file('keep')->load());
     }
 
+    public function test_delete_file_removes_a_directory_link_and_preserves_its_target(): void
+    {
+        $root = $this->directory();
+        $target = $root->createDirectory('target');
+        $target->createFile('keep', 'safe');
+        $link = $root->asString() . '/link';
+        $this->assertTrue(symlink($target->asString(), $link));
+
+        $root->deleteFile('link');
+
+        $this->assertFalse(is_link($link));
+        $this->assertSame('safe', $target->file('keep')->load());
+    }
+
     public function test_delete_files_unlinks_only_direct_links(): void
     {
         $root = $this->directory();
