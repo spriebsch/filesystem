@@ -39,6 +39,10 @@ final class ExistingDirectory implements Directory
 
     private function __construct(string $directory)
     {
+        while (str_ends_with(rtrim($directory, '/'), '/.')) {
+            $directory = dirname($directory);
+        }
+
         $link = is_link(rtrim($directory, '/'));
         $path = realpath($link ? dirname($directory) : $directory);
 
@@ -68,8 +72,8 @@ final class ExistingDirectory implements Directory
     public function contains(string $filename): bool
     {
         ChildName::ensureValidFilename($filename);
-
         $this->ensureDirectoryStillExists();
+
         $path = $this->directory . '/' . $filename;
 
         return file_exists($path) || is_link($path);

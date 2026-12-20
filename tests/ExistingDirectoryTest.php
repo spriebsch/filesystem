@@ -102,6 +102,35 @@ final class ExistingDirectoryTest extends DirectoryTestCase
         $this->assertSame('safe', $target->file('keep')->load());
     }
 
+    public function test_link_with_trailing_dot_is_not_resolved_for_deletion(): void
+    {
+        $root = $this->directory();
+        $target = $root->createDirectory('target');
+        $target->createFile('keep', 'safe');
+        $link = $root->asString() . '/link';
+        symlink($target->asString(), $link);
+
+        ExistingDirectory::from($link . '/.')->deleteRecursively();
+
+        $this->assertFalse(is_link($link));
+        $this->assertSame('safe', $target->file('keep')->load());
+    }
+
+    public function test_delete_files_unlinks_only_direct_links(): void
+    {
+        $root = $this->directory();
+        $target = $root->createDirectory('target');
+        $file = $target->createFile('keep', 'safe');
+        symlink($file->asString(), $root->asString() . '/alias');
+        symlink($root->asString(), $root->asString() . '/back');
+
+        $root->deleteFiles();
+
+        $this->assertFalse($root->contains('alias'));
+        $this->assertFalse($root->contains('back'));
+        $this->assertSame('safe', $file->load());
+    }
+
     public function test_creation_does_not_follow_a_dangling_link(): void
     {
         $root = $this->directory();
