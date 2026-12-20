@@ -65,6 +65,19 @@ final class FakeDirectoryTest extends DirectoryTestCase
         $this->assertSame($child, $parent->subdirectory('daily'));
     }
 
+    public function test_trailing_slashes_are_removed(): void
+    {
+        $this->assertSame('/reports', (new FakeDirectory('/reports/'))->asString());
+    }
+
+    public function test_root_child_path_has_a_single_leading_slash(): void
+    {
+        $root = new FakeDirectory('/');
+
+        $this->assertSame('/reports', $root->createDirectory('reports')->asString());
+        $this->assertSame('/index.txt', $root->createFile('index.txt', '')->asString());
+    }
+
     public function test_root_is_its_own_parent(): void
     {
         $root = new FakeDirectory('/');

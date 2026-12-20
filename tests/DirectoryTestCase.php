@@ -11,6 +11,7 @@
 
 namespace spriebsch\filesystem;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 abstract class DirectoryTestCase extends TestCase
@@ -123,6 +124,7 @@ abstract class DirectoryTestCase extends TestCase
     {
         $root = $this->directory();
         $child = $root->createDirectory('child');
+        $child->createFile('direct', 'content');
         $child->createDirectory('nested')->createFile('a', 'content');
 
         $child->clear();
@@ -135,12 +137,13 @@ abstract class DirectoryTestCase extends TestCase
         $this->assertFalse($root->contains('child'));
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('invalidNames')]
+    #[DataProvider('invalidNames')]
     public function test_invalid_child_names_are_rejected(string $name, string $method): void
     {
         $directory = $this->directory();
         $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage('Invalid');
+        $directoryMethod = in_array($method, ['createDirectory', 'subdirectory', 'deleteDirectory'], true);
+        $this->expectExceptionMessage($directoryMethod ? 'Invalid subdirectory' : 'Invalid filename');
 
         if ($method === 'createFile') {
             $directory->createFile($name, '');
@@ -169,16 +172,77 @@ abstract class DirectoryTestCase extends TestCase
         $directory->file('child');
     }
 
-    public function test_a_deleted_directory_cannot_be_listed(): void
+    public function test_opening_a_missing_file_reports_its_path(): void
     {
         $directory = $this->directory();
-        $child = $directory->createDirectory('child');
-        $directory->deleteDirectory('child');
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('File "%s/missing" does not exist', $directory->asString()));
+
+        $directory->file('missing');
+    }
+
+    public function test_recursive_listing_includes_direct_and_nested_files_with_the_same_name(): void
+    {
+        $root = $this->directory();
+        $direct = $root->createFile('report', 'first');
+        $nested = $root->createDirectory('child')->createFile('report', 'second');
+
+        $this->assertEqualsCanonicalizing(
+            [$direct->asString(), $nested->asString()],
+            array_map(static fn(File $file) => $file->asString(), $root->filesRecursively())
+        );
+    }
+
+    public function test_recursive_deletion_invalidates_the_directory(): void
+    {
+        $child = $this->directory()->createDirectory('child');
+        $child->deleteRecursively();
 
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage('does not exist any more');
 
-        $child->entries();
+        $child->isEmpty();
+    }
+
+    public function test_recursive_deletion_invalidates_nested_directories(): void
+    {
+        $child = $this->directory()->createDirectory('child');
+        $nested = $child->createDirectory('nested');
+        $child->deleteRecursively();
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('does not exist any more');
+
+        $nested->entries();
+    }
+
+    #[DataProvider('directoryOperations')]
+    public function test_deleted_directory_rejects_access(string $method, string ...$arguments): void
+    {
+        $directory = $this->directory();
+        $child = $directory->createDirectory('child');
+        $path = $child->asString();
+        $directory->deleteDirectory('child');
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Directory "%s" does not exist any more', $path));
+
+        $child->$method(...$arguments);
+    }
+
+    public static function directoryOperations(): iterable
+    {
+        foreach (['isFile', 'isDirectory', 'parentDirectory', 'isEmpty', 'entries', 'filesRecursively',
+                  'deleteFiles', 'clear', 'deleteRecursively', 'asString'] as $method) {
+            yield $method => [$method];
+        }
+
+        foreach (['file', 'contains', 'deleteFile', 'createDirectory', 'subdirectory', 'deleteDirectory'] as $method) {
+            yield $method => [$method, 'example'];
+        }
+
+        yield 'createFile' => ['createFile', 'example', 'content'];
     }
 
     abstract protected function directory(): Directory;
