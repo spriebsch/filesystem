@@ -17,7 +17,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(FakeDirectory::class)]
 #[CoversClass(FilesystemException::class)]
 #[UsesClass(FakeFile::class)]
-class FakeDirectoryTest extends AbstractDirectoryTestBase
+class FakeDirectoryTest extends DirectoryTestCase
 {
     private const PATH = '/some/path/that/does/not/even/exist';
 
@@ -53,13 +53,5 @@ class FakeDirectoryTest extends AbstractDirectoryTestBase
         $directory = (new FakeDirectory(self::PATH))->createDirectory($subdirectory);
 
         $this->assertSame(self::PATH . '/' . $subdirectory, $directory->asString());
-    }
-
-    public function test_directory_containing_a_file_is_not_empty(): void
-    {
-        $directory = $this->directory();
-        $directory->createFile('the-filename', 'the-content');
-
-        $this->assertFalse($directory->isEmpty());
     }
 }

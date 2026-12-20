@@ -13,49 +13,31 @@ namespace spriebsch\filesystem;
 
 use PHPUnit\Framework\TestCase;
 
-abstract class AbstractDirectoryTestBase extends TestCase
+abstract class DirectoryTestCase extends TestCase
 {
-    private function cleanUpTestDirectory(Directory $testDirectory): void
-    {
-        if ($testDirectory instanceof FakeDirectory) {
-            return;
-        }
-
-        $testDirectory->deleteRecursively();
-    }
-
     public function test_a_directory_is_no_file(): void
     {
-        $file = $this->directory();
+        $directory = $this->directory();
 
-        $this->assertTrue($file->isDirectory());
-        $this->assertFalse($file->isFile());
+        $this->assertTrue($directory->isDirectory());
+        $this->assertFalse($directory->isFile());
     }
 
     public function test_file_can_be_created(): void
     {
         $directory = $this->directory();
-        $filename = uniqid('the-filename-', true);
-        $content = 'the-content';
+        $this->assertTrue($directory->isEmpty());
+        $directory->createFile('example', 'content');
 
-        $directory->createFile($filename, $content);
+        $this->assertFalse($directory->isEmpty());
+        $this->assertTrue($directory->contains('example'));
+        $this->assertCount(1, $directory->entries());
+        $this->assertSame($directory->asString() . '/example', $directory->entries()[0]->asString());
+        $this->assertSame('content', $directory->file('example')->load());
 
-        if ($directory instanceof ExistingDirectory) {
-            $path = $directory->asString() . '/' . $filename;
+        $directory->deleteFiles();
 
-            $this->assertStringEqualsFile($path, $content);
-
-            unlink($path);
-        } else {
-            $files = $directory->entries();
-
-            $this->assertCount(1, $files);
-
-            $file = $files[0];
-
-            $this->assertSame($directory->asString() . '/' . $filename, $file->asString());
-            $this->assertSame($content, $file->load());
-        }
+        $this->assertTrue($directory->isEmpty());
     }
 
     public function test_existing_file_cannot_be_created(): void

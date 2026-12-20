@@ -7,16 +7,17 @@ spl_autoload_register(
         static $classes = null;
         if ($classes === null) {
             $classes = array(
-                'spriebsch\\filesystem\\abstractdirectorytestbase' => '/AbstractDirectoryTestBase.php',
+                'spriebsch\\filesystem\\directorytestcase' => '/DirectoryTestCase.php',
                 'spriebsch\\filesystem\\existingdirectorytest' => '/ExistingDirectoryTest.php',
+                'spriebsch\\filesystem\\existingfiletest' => '/ExistingFileTest.php',
                 'spriebsch\\filesystem\\fakedirectorytest' => '/FakeDirectoryTest.php',
                 'spriebsch\\filesystem\\fakefiletest' => '/FakeFileTest.php',
-                'spriebsch\\filesystem\\filegetcontents' => '/FileSeparateTest.php',
-                'spriebsch\\filesystem\\fileputcontents' => '/FileSeparateTest.php',
-                'spriebsch\\filesystem\\fileseparatetest' => '/FileSeparateTest.php',
+                'spriebsch\\filesystem\\filegetcontents' => '/ExistingFileTest.php',
+                'spriebsch\\filesystem\\fileputcontents' => '/ExistingFileTest.php',
                 'spriebsch\\filesystem\\filesystemexceptiontest' => '/FilesystemExceptionTest.php',
                 'spriebsch\\filesystem\\filesystemtest' => '/FilesystemTest.php',
-                'spriebsch\\filesystem\\filetest' => '/FileTest.php'
+                'spriebsch\\filesystem\\filetestcase' => '/FileTestCase.php',
+                'spriebsch\\filesystem\\temporarydirectory' => '/TemporaryDirectory.php'
             );
         }
         $cn = strtolower($class);

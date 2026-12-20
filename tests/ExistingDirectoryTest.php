@@ -18,42 +18,15 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(FilesystemException::class)]
 #[UsesClass(Filesystem::class)]
 #[UsesClass(ExistingFile::class)]
-class ExistingDirectoryTest extends AbstractDirectoryTestBase
+class ExistingDirectoryTest extends DirectoryTestCase
 {
-    protected function directory(): Directory
+    use TemporaryDirectory;
+
+    public function test_creation_writes_content_to_disk(): void
     {
-        $temporaryDirectory = sys_get_temp_dir();
+        $file = $this->directory()->createFile('example', 'content');
 
-        if (!is_writable($temporaryDirectory)) {
-            $this->markTestSkipped(
-                sprintf(
-                    'Cannot write to temporary directory "%s"',
-                    $temporaryDirectory
-                )
-            );
-        }
-
-        return ExistingDirectory::create(
-            $temporaryDirectory . '/' . uniqid('test-directory-', true)
-        );
-    }
-
-    public function test_can_be_created_from_path(): void
-    {
-        $this->assertInstanceOf(ExistingDirectory::class, Filesystem::from(__DIR__));
-    }
-
-    public function test_directory_can_have_trailing_slash(): void
-    {
-        $this->assertInstanceOf(ExistingDirectory::class, Filesystem::from(__DIR__ . '/'));
-    }
-
-    public function test_exception_when_file_or_directory_does_not_exist(): void
-    {
-        $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage('File or directory "/does-not-exist" does not exist');
-
-        Filesystem::from('/does-not-exist');
+        $this->assertStringEqualsFile($file->asString(), 'content');
     }
 
     public function test_exception_when_directory_cannot_be_created(): void
@@ -61,62 +34,33 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $this->expectException(FilesystemException::class);
         $this->expectExceptionMessage('Failed to create');
 
-        ExistingDirectory::create('/proc/should-not-be-allowed');
-    }
-
-    public function test_directory_containing_a_file_is_not_empty(): void
-    {
-        $this->assertFalse(Filesystem::from(__DIR__)->isEmpty());
-    }
-
-    public function test_empty_directory_is_empty(): void
-    {
-        $directory = $this->directory();
-
-        $this->assertTrue($directory->isEmpty());
-
-        $this->cleanUpTestDirectory($directory);
-    }
-
-    public function test_directory_contents_can_be_deleted(): void
-    {
-        $directory = $this->testDirectory();
-        $directory->createFile('the-filename', 'the-content');
-
-        $directory->deleteFiles();
-
-        $this->assertTrue($directory->isEmpty());
-
-        $this->cleanUpTestDirectory($directory);
+        $file = $this->directory()->createFile('file', '');
+        ExistingDirectory::create($file->asString() . '/child');
     }
 
     public function test_create_directory(): void
     {
-        $directory = $this->testDirectory();
+        $directory = $this->directory();
         $name = $directory->asString() . '/' . uniqid('test-directory-', true);
 
         ExistingDirectory::create($name);
 
         $this->assertDirectoryExists($name);
-
-        $this->cleanUpTestDirectory($directory);
     }
 
     public function test_subdirectory_can_be_created(): void
     {
-        $directory = $this->testDirectory();
+        $directory = $this->directory();
         $subdirectory = uniqid('test-directory-', true);
 
         $directory->createDirectory($subdirectory);
 
         $this->assertDirectoryExists($directory->asString() . '/' . $subdirectory);
-
-        $this->cleanUpTestDirectory($directory);
     }
 
     public function test_directory_contents_can_be_deleted_recursively(): void
     {
-        $directory = $this->testDirectory();
+        $directory = $this->directory();
         $name = $directory->asString();
         $directory->createFile('the-filename', 'the-content');
         $subdirectory = $directory->createDirectory('the-subdirectory');
@@ -141,7 +85,6 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
 
         $this->assertFalse($root->contains('tree'));
         $this->assertSame('safe', $target->file('keep')->load());
-        $root->deleteRecursively();
     }
 
     public function test_recursive_deletion_of_a_link_removes_only_the_link(): void
@@ -156,7 +99,6 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
 
         $this->assertFalse(is_link($link));
         $this->assertSame('safe', $target->file('keep')->load());
-        $root->deleteRecursively();
     }
 
     public function test_creation_does_not_follow_a_dangling_link(): void
@@ -169,8 +111,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
             $root->createFile('link', 'content');
         } finally {
             $this->assertFalse($root->contains('missing'));
-            $root->deleteRecursively();
-        }
+            }
     }
 
     public function test_file_rejects_a_directory(): void
@@ -248,26 +189,6 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $this->assertContains(__DIR__ . '/testdata/directory/subdirectory/3', $files);
     }
 
-    public function test_exception_on_load_when_file_was_externally_deleted(): void
-    {
-        $this->whenFileWasDeletedExpectExceptionOnMethodCall('load');
-    }
-
-    public function test_exception_on_directory_when_file_was_externally_deleted(): void
-    {
-        $this->whenFileWasDeletedExpectExceptionOnMethodCall('directory');
-    }
-
-    public function test_exception_on_is_file_when_file_was_externally_deleted(): void
-    {
-        $this->whenFileWasDeletedExpectExceptionOnMethodCall('isFile');
-    }
-
-    public function test_exception_on_is_directory_when_file_was_externally_deleted(): void
-    {
-        $this->whenFileWasDeletedExpectExceptionOnMethodCall('isDirectory');
-    }
-
     public function test_exception_is_file_when_directory_was_externally_deleted(): void
     {
         $this->whenDirectoryWasDeletedExpectExceptionOnMethodCall('isFile');
@@ -278,25 +199,10 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $this->whenDirectoryWasDeletedExpectExceptionOnMethodCall('isDirectory');
     }
 
-    private function whenFileWasDeletedExpectExceptionOnMethodCall(string $method): void
-    {
-        $directory = $this->testDirectory();
-        $file = $directory->createFile('the-filename', 'the-content');
-
-        unlink($file->asString());
-
-        $this->expectException(FilesystemException::class);
-        $this->expectExceptionMessage('does not exist any more');
-
-        $file->$method();
-
-        $this->cleanUpTestDirectory($directory);
-    }
-
     private function whenDirectoryWasDeletedExpectExceptionOnMethodCall(string $method): void
     {
         $name = 'the-subdirectory';
-        $testDirectory = $this->testDirectory();
+        $testDirectory = $this->directory();
         $directory = $testDirectory->createDirectory($name);
         $testDirectory->deleteDirectory($name);
 
@@ -304,34 +210,5 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $this->expectExceptionMessage('does not exist any more');
 
         $directory->$method();
-
-        $this->cleanUpTestDirectory($testDirectory);
-    }
-
-    protected function testDirectory(): Directory
-    {
-        $temporaryDirectory = $this->temporaryDirectory();
-
-        return ExistingDirectory::create($temporaryDirectory . '/' . uniqid('test-directory-', true));
-    }
-
-    private function cleanUpTestDirectory(Directory $testDirectory): void
-    {
-        if ($testDirectory instanceof FakeDirectory) {
-            return;
-        }
-
-        $testDirectory->deleteRecursively();
-    }
-
-    private function temporaryDirectory(): string
-    {
-        $temporaryDirectory = sys_get_temp_dir();
-
-        if (!is_writable($temporaryDirectory)) {
-            $this->markTestSkipped('Cannot write to temporary directory');
-        }
-
-        return $temporaryDirectory;
     }
 }

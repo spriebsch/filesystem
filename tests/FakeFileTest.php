@@ -12,11 +12,17 @@
 namespace spriebsch\filesystem;
 
 use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\TestCase;
+use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(FakeFile::class)]
-final class FakeFileTest extends TestCase
+#[UsesClass(FakeDirectory::class)]
+final class FakeFileTest extends FileTestCase
 {
+    protected function directory(): Directory
+    {
+        return new FakeDirectory('/test');
+    }
+
     public function test_require_returns_the_configured_value(): void
     {
         $file = new FakeFile('config.php', '', require: ['key' => 'value']);
