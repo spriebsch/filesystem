@@ -8,3 +8,4 @@
 /phpunit.xml     export-ignore
 
 *.php diff=php
+/phpstan.neon.dist export-ignore

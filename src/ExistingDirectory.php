@@ -111,7 +111,7 @@ final class ExistingDirectory implements Directory
         $stream = @fopen($path, 'xb');
 
         if ($stream === false) {
-            if (file_exists($path) || is_link($path)) {
+            if ($this->contains($filename)) {
                 throw FilesystemException::fileExists($path);
             }
 
@@ -206,11 +206,7 @@ final class ExistingDirectory implements Directory
 
         $result = [];
 
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->directory, RecursiveDirectoryIterator::SKIP_DOTS)
-        );
-
-        foreach ($iterator as $item) {
+        foreach ($this->descendants() as $item) {
             if ($item->isFile()) {
                 $result[] = ExistingFile::from($item->getPathname());
             }
@@ -256,18 +252,22 @@ final class ExistingDirectory implements Directory
             throw FilesystemException::unableToDelete($this->directory);
         }
 
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->directory, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST
-        );
-
-        foreach ($iterator as $entry) {
+        foreach ($this->descendants() as $entry) {
             if ($entry->isLink() || !$entry->isDir()) {
                 $this->unlink($entry->getPathname());
             } else {
                 $this->removeDirectory($entry->getPathname());
             }
         }
+    }
+
+    /** @return iterable<\SplFileInfo> */
+    private function descendants(): iterable
+    {
+        return new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($this->directory, RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
     }
 
     public function asString(): string

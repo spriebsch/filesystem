@@ -1,0 +1,7 @@
+parameters:
+    level: max
+    phpVersion: 80300
+    paths:
+        - src
+    excludePaths:
+        - src/autoload.php
