@@ -182,6 +182,44 @@ abstract class DirectoryTestCase extends TestCase
         $directory->file('missing');
     }
 
+    public function test_empty_directory_has_no_entries_or_recursive_files(): void
+    {
+        $directory = $this->directory();
+
+        $this->assertSame([], $directory->entries());
+        $this->assertSame([], $directory->filesRecursively());
+    }
+
+    public function test_recursive_listing_includes_a_single_direct_file(): void
+    {
+        $directory = $this->directory();
+        $file = $directory->createFile('only', 'content');
+
+        $files = $directory->filesRecursively();
+
+        $this->assertCount(1, $files);
+        $this->assertSame($file->asString(), $files[0]->asString());
+    }
+
+    public function test_recursive_listing_omits_empty_subdirectories(): void
+    {
+        $directory = $this->directory();
+        $directory->createDirectory('empty');
+
+        $this->assertSame([], $directory->filesRecursively());
+    }
+
+    public function test_deleting_a_missing_file_leaves_existing_files_intact(): void
+    {
+        $directory = $this->directory();
+        $directory->createFile('keep', 'content');
+
+        $directory->deleteFile('missing');
+
+        $this->assertFalse($directory->contains('missing'));
+        $this->assertSame('content', $directory->file('keep')->load());
+    }
+
     public function test_recursive_listing_includes_direct_and_nested_files_with_the_same_name(): void
     {
         $root = $this->directory();

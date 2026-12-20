@@ -78,6 +78,17 @@ final class FakeDirectoryTest extends DirectoryTestCase
         $this->assertSame('/index.txt', $root->createFile('index.txt', '')->asString());
     }
 
+    public function test_recursive_deletion_invalidates_a_standalone_directory(): void
+    {
+        $directory = $this->directory();
+        $directory->deleteRecursively();
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Directory "%s" does not exist any more', self::PATH));
+
+        $directory->entries();
+    }
+
     public function test_root_is_its_own_parent(): void
     {
         $root = new FakeDirectory('/');

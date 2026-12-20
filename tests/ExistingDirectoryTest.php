@@ -12,6 +12,7 @@
 namespace spriebsch\filesystem;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(ExistingDirectory::class)]
@@ -24,6 +25,83 @@ final class ExistingDirectoryTest extends DirectoryTestCase
     use TemporaryDirectory;
 
     public static ?string $failOperation = null;
+    public static mixed $interruptedStream = null;
+
+    public function test_trailing_dot_resolves_to_the_directory_itself(): void
+    {
+        $path = $this->directory()->asString();
+
+        $this->assertSame($path, ExistingDirectory::from($path . '/.')->asString());
+    }
+
+    public function test_trailing_dot_on_missing_directory_reports_the_normalized_path(): void
+    {
+        $path = $this->directory()->asString() . '/missing';
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Directory "%s" does not exist', $path));
+
+        ExistingDirectory::from($path . '/.');
+    }
+
+    public function test_trailing_dot_cannot_turn_a_file_into_a_directory(): void
+    {
+        $path = $this->directory()->createFile('file', 'content')->asString();
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('"%s" is not a directory', $path));
+
+        ExistingDirectory::from($path . '/.');
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['/.'])]
+    public function test_directory_factory_rejects_a_broken_link(string $suffix): void
+    {
+        $path = $this->directory()->asString();
+        $link = $path . '/link';
+        $this->assertTrue(symlink($path . '/missing', $link));
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('"%s" is not a directory', $link));
+
+        ExistingDirectory::from($link . $suffix);
+    }
+
+    #[TestWith([''])]
+    #[TestWith(['/.'])]
+    public function test_link_is_rejected_when_its_parent_cannot_be_resolved(string $suffix): void
+    {
+        $root = $this->directory();
+        $link = $root->asString() . '/link';
+        $this->assertTrue(symlink($root->createDirectory('target')->asString(), $link));
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Directory "%s" does not exist', $link));
+
+        self::$failOperation = 'realpath';
+
+        try {
+            ExistingDirectory::from($link . $suffix);
+        } finally {
+            self::$failOperation = null;
+        }
+    }
+
+    public function test_creation_succeeds_when_another_process_creates_the_directory_first(): void
+    {
+        $path = $this->directory()->asString() . '/concurrent';
+        self::$failOperation = 'mkdir';
+
+        try {
+            $directory = ExistingDirectory::create($path);
+        } finally {
+            self::$failOperation = null;
+        }
+
+        $this->assertSame($path, $directory->asString());
+        $this->assertDirectoryExists($path);
+    }
 
     public function test_creation_writes_content_to_disk(): void
     {
@@ -267,8 +345,8 @@ final class ExistingDirectoryTest extends DirectoryTestCase
         $directory->$method();
     }
 
-    #[\PHPUnit\Framework\Attributes\TestWith(['clear'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['deleteFiles'])]
+    #[TestWith(['clear'])]
+    #[TestWith(['deleteFiles'])]
     public function test_deletion_through_a_directory_link_is_rejected(string $method): void
     {
         $root = $this->directory();
@@ -288,8 +366,9 @@ final class ExistingDirectoryTest extends DirectoryTestCase
         }
     }
 
-    #[\PHPUnit\Framework\Attributes\TestWith(['fopen'])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['fwrite'])]
+    #[TestWith(['fopen'])]
+    #[TestWith(['fwrite'])]
+    #[TestWith(['fclose'])]
     public function test_failed_creation_leaves_no_partial_file(string $operation): void
     {
         $directory = $this->directory();
@@ -305,6 +384,23 @@ final class ExistingDirectoryTest extends DirectoryTestCase
         } finally {
             self::$failOperation = null;
             $this->assertFileDoesNotExist($path);
+        }
+    }
+
+    public function test_creation_closes_the_stream_when_writing_throws(): void
+    {
+        $directory = $this->directory();
+        self::$failOperation = 'throwOnWrite';
+
+        try {
+            $directory->createFile('report', 'content');
+            $this->fail('Expected the write exception to propagate');
+        } catch (\ErrorException $exception) {
+            $this->assertSame('Write interrupted', $exception->getMessage());
+            $this->assertIsClosedResource(self::$interruptedStream);
+        } finally {
+            self::$failOperation = null;
+            self::$interruptedStream = null;
         }
     }
 
@@ -327,6 +423,30 @@ final class ExistingDirectoryTest extends DirectoryTestCase
     }
 }
 
+function realpath(string $path): string|false
+{
+    if (ExistingDirectoryTest::$failOperation === 'realpath') {
+        return false;
+    }
+
+    return \realpath($path);
+}
+
+function mkdir(string $path, int $permissions, bool $recursive): bool
+{
+    $created = \mkdir($path, $permissions, $recursive);
+
+    return $created && ExistingDirectoryTest::$failOperation !== 'mkdir';
+}
+
+/** @param resource $stream */
+function fclose($stream): bool
+{
+    $closed = \fclose($stream);
+
+    return $closed && ExistingDirectoryTest::$failOperation !== 'fclose';
+}
+
 /** @return resource|false */
 function fopen(string $filename, string $mode)
 {
@@ -340,6 +460,12 @@ function fopen(string $filename, string $mode)
 /** @param resource $stream */
 function fwrite($stream, string $content): int|false
 {
+    if (ExistingDirectoryTest::$failOperation === 'throwOnWrite') {
+        ExistingDirectoryTest::$interruptedStream = $stream;
+
+        throw new \ErrorException('Write interrupted');
+    }
+
     if (ExistingDirectoryTest::$failOperation === 'fwrite') {
         return \fwrite($stream, $content, 1);
     }
