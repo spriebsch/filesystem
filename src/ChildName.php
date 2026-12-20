@@ -11,6 +11,8 @@
 
 namespace spriebsch\filesystem;
 
+use function str_contains;
+
 /** @internal */
 final class ChildName
 {

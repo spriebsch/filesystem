@@ -14,6 +14,7 @@ namespace spriebsch\filesystem;
 use DirectoryIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use function dirname;
 
 final class ExistingDirectory implements Directory
 {

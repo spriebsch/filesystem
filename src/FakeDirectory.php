@@ -11,6 +11,8 @@
 
 namespace spriebsch\filesystem;
 
+use function dirname;
+
 final class FakeDirectory implements Directory
 {
     private readonly string $path;

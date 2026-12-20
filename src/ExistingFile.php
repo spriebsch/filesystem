@@ -11,6 +11,8 @@
 
 namespace spriebsch\filesystem;
 
+use function dirname;
+
 final class ExistingFile implements File
 {
     private readonly string $filename;
