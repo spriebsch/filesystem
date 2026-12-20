@@ -24,6 +24,13 @@ final class FakeFileTest extends FileTestCase
         return new FakeDirectory('/test');
     }
 
+    public function test_a_standalone_file_can_be_found_through_its_parent(): void
+    {
+        $file = new FakeFile('/test/config.php', '', require: 42);
+
+        $this->assertSame(42, $file->directory()->file('config.php')->require());
+    }
+
     public function test_require_returns_the_configured_value(): void
     {
         $file = new FakeFile('config.php', '', require: ['key' => 'value']);

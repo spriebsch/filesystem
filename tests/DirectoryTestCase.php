@@ -97,6 +97,18 @@ abstract class DirectoryTestCase extends TestCase
         $file->load();
     }
 
+    public function test_file_handles_follow_the_path_after_recreation(): void
+    {
+        $root = $this->directory();
+        $old = $root->createFile('a', 'old');
+        $root->deleteFile('a');
+        $replacement = $root->createFile('a', 'new');
+
+        $this->assertSame('new', $old->load());
+        $old->overwrite('updated');
+        $this->assertSame('updated', $replacement->load());
+    }
+
     public function test_nonempty_directory_cannot_be_removed(): void
     {
         $root = $this->directory();

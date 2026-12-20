@@ -13,60 +13,62 @@ namespace spriebsch\filesystem;
 
 final class FakeFile implements File
 {
+    private readonly FakeDirectory $directory;
+
     public function __construct(
         private readonly string $filename,
         private string $content,
         private readonly mixed $require = null,
-        private readonly ?Directory $directory = null
-    ) {}
+        ?FakeDirectory $directory = null
+    ) {
+        $this->directory = $directory ?? FakeDirectory::containing($this);
+    }
 
     public function isFile(): bool
     {
-        $this->ensureExists();
+        $this->currentFile();
 
         return true;
     }
 
     public function isDirectory(): bool
     {
-        $this->ensureExists();
+        $this->currentFile();
 
         return false;
     }
 
     public function directory(): Directory
     {
-        $this->ensureExists();
+        $this->currentFile();
 
-        return $this->directory ?? new FakeDirectory(dirname($this->filename));
+        return $this->directory;
     }
 
     public function require(): mixed
     {
-        $this->ensureExists();
-
-        return $this->require;
+        return $this->currentFile()->require;
     }
 
     public function load(): string
     {
-        $this->ensureExists();
-
-        return $this->content;
+        return $this->currentFile()->content;
     }
 
     public function overwrite(string $content): void
     {
-        $this->ensureExists();
-
-        $this->content = $content;
+        $this->currentFile()->content = $content;
     }
 
-    private function ensureExists(): void
+    private function currentFile(): self
     {
-        if ($this->directory !== null && !$this->directory->contains(basename($this->filename))) {
+        $name = basename($this->filename);
+
+        if (!$this->directory->contains($name)) {
             throw FilesystemException::fileDoesNotExistAnyMore($this->filename);
         }
+
+        return $this->directory->file($name);
     }
 
     public function asString(): string

@@ -28,7 +28,17 @@ final class FakeDirectory implements Directory
         $this->path = $path === '' ? '/' : $path;
     }
 
-    public function file(string $filename): File
+    /** @internal */
+    public static function containing(FakeFile $file): self
+    {
+        $path = $file->asString();
+        $directory = new self(dirname($path));
+        $directory->files[basename($path)] = $file;
+
+        return $directory;
+    }
+
+    public function file(string $filename): FakeFile
     {
         ChildName::ensureValidFilename($filename);
         $this->ensureExists();
