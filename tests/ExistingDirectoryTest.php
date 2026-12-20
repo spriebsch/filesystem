@@ -127,6 +127,38 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $this->assertDirectoryDoesNotExist($name);
     }
 
+    public function test_recursive_deletion_preserves_link_targets(): void
+    {
+        $root = $this->directory();
+        $target = $root->createDirectory('target');
+        $target->createFile('keep', 'safe');
+        $tree = $root->createDirectory('tree');
+        $nested = $tree->createDirectory('one')->createDirectory('two');
+        symlink($target->asString(), $nested->asString() . '/link');
+        symlink($root->asString() . '/missing', $nested->asString() . '/broken');
+
+        $tree->deleteAllFilesAndDirectoriesRecursively();
+
+        $this->assertFalse($root->exists('tree'));
+        $this->assertSame('safe', $target->file('keep')->load());
+        $root->deleteAllFilesAndDirectoriesRecursively();
+    }
+
+    public function test_recursive_deletion_of_a_link_removes_only_the_link(): void
+    {
+        $root = $this->directory();
+        $target = $root->createDirectory('target');
+        $target->createFile('keep', 'safe');
+        $link = $root->asString() . '/link';
+        symlink($target->asString(), $link);
+
+        Filesystem::from($link)->deleteAllFilesAndDirectoriesRecursively();
+
+        $this->assertFalse(is_link($link));
+        $this->assertSame('safe', $target->file('keep')->load());
+        $root->deleteAllFilesAndDirectoriesRecursively();
+    }
+
     public function test_can_access_subdirectory(): void
     {
         $parentDirectory = Filesystem::from(__DIR__ . '/..');

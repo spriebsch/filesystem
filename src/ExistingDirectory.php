@@ -36,7 +36,9 @@ final class ExistingDirectory extends Filesystem implements Directory
     {
         $this->ensureDirectoryExists($directory);
 
-        $this->directory = realpath($directory);
+        $this->directory = is_link(rtrim($directory, '/'))
+            ? realpath(dirname($directory)) . '/' . basename($directory)
+            : realpath($directory);
     }
 
     public function file(string $filename): File
@@ -183,31 +185,26 @@ final class ExistingDirectory extends Filesystem implements Directory
     {
         $this->ensureDirectoryStillExists();
 
-        $directories = [];
+        if (is_link($this->directory)) {
+            unlink($this->directory);
+
+            return;
+        }
 
         $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($this->directory)
+            new RecursiveDirectoryIterator($this->directory, RecursiveDirectoryIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
         );
 
-        foreach ($iterator as $file) {
-            if ($file->getBasename() === '..') {
-                continue;
-            }
-
-            $path = $file->getPathname();
-
-            if (is_file($path)) {
-                ExistingDirectory::from(dirname($path))->deleteFile(basename($path));
+        foreach ($iterator as $entry) {
+            if ($entry->isLink() || !$entry->isDir()) {
+                unlink($entry->getPathname());
             } else {
-                $directories[] = realpath($path);
+                rmdir($entry->getPathname());
             }
         }
 
-        $directories = array_reverse(array_unique($directories));
-
-        foreach ($directories as $directory) {
-            ExistingDirectory::from($directory)->parentDirectory()->deleteDirectory(basename($directory));
-        }
+        rmdir($this->directory);
     }
 
     public function asString(): string
