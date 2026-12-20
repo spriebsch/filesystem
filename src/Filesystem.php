@@ -11,24 +11,20 @@
 
 namespace spriebsch\filesystem;
 
-abstract class Filesystem
+final class Filesystem
 {
     public static function from(string $name): File|Directory
     {
         if (is_file($name)) {
-            return new ExistingFile($name);
+            return ExistingFile::from($name);
         }
 
         if (is_dir($name)) {
-            return new ExistingDirectory($name);
+            return ExistingDirectory::from($name);
         }
 
         throw FilesystemException::doesNotExist($name);
     }
 
-    abstract public function isFile(): bool;
-
-    abstract public function isDirectory(): bool;
-
-    abstract public function asString(): string;
+    private function __construct() {}
 }

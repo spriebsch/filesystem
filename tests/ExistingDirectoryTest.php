@@ -173,6 +173,22 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         }
     }
 
+    public function test_file_rejects_a_directory(): void
+    {
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('is not a file');
+
+        ExistingDirectory::from(__DIR__)->file('testdata');
+    }
+
+    public function test_directory_factory_rejects_a_file(): void
+    {
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('is not a directory');
+
+        ExistingDirectory::from(__FILE__);
+    }
+
     public function test_can_access_subdirectory(): void
     {
         $parentDirectory = Filesystem::from(__DIR__ . '/..');
@@ -205,7 +221,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFiles();
 
         $files = array_map(
-            fn(Filesystem $file) => $file->asString(),
+            fn(File|Directory $file) => $file->asString(),
             $files
         );
 
@@ -221,7 +237,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFilesRecursively();
 
         $files = array_map(
-            fn(Filesystem $file) => $file->asString(),
+            fn(File|Directory $file) => $file->asString(),
             $files
         );
 

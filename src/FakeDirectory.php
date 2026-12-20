@@ -31,7 +31,11 @@ final class FakeDirectory implements Directory
     {
         $this->ensureExists();
 
-        return $this->files[$filename] ?? throw FilesystemException::doesNotExist($filename);
+        if (isset($this->subdirectories[$filename])) {
+            throw FilesystemException::noFile($this->childPath($filename));
+        }
+
+        return $this->files[$filename] ?? throw FilesystemException::fileDoesNotExist($this->childPath($filename));
     }
 
     public function exists(string $filename): bool

@@ -11,11 +11,16 @@
 
 namespace spriebsch\filesystem;
 
-final class ExistingFile extends Filesystem implements File
+final class ExistingFile implements File
 {
     private string $filename;
 
-    protected function __construct(string $filename)
+    public static function from(string $name): self
+    {
+        return new self($name);
+    }
+
+    private function __construct(string $filename)
     {
         $this->ensureFileExists($filename);
 

@@ -15,7 +15,7 @@ use DirectoryIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 
-final class ExistingDirectory extends Filesystem implements Directory
+final class ExistingDirectory implements Directory
 {
     private string $directory;
 
@@ -32,7 +32,12 @@ final class ExistingDirectory extends Filesystem implements Directory
         return new self($directory);
     }
 
-    protected function __construct(string $directory)
+    public static function from(string $name): self
+    {
+        return new self($name);
+    }
+
+    private function __construct(string $directory)
     {
         $this->ensureDirectoryExists($directory);
 

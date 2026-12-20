@@ -184,7 +184,7 @@ class FilesystemTest extends TestCase
         $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFiles();
 
         $files = array_map(
-            fn(Filesystem $file) => $file->asString(),
+            fn(File|Directory $file) => $file->asString(),
             $files
         );
 
@@ -200,7 +200,7 @@ class FilesystemTest extends TestCase
         $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFilesRecursively();
 
         $files = array_map(
-            fn(Filesystem $file) => $file->asString(),
+            fn(File|Directory $file) => $file->asString(),
             $files
         );
 
