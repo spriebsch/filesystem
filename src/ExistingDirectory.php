@@ -17,7 +17,7 @@ use RecursiveIteratorIterator;
 
 final class ExistingDirectory implements Directory
 {
-    private string $directory;
+    private readonly string $directory;
 
     public static function create(string $directory): self
     {
@@ -39,25 +39,40 @@ final class ExistingDirectory implements Directory
 
     private function __construct(string $directory)
     {
-        $this->ensureDirectoryExists($directory);
+        $link = is_link(rtrim($directory, '/'));
+        $path = realpath($link ? dirname($directory) : $directory);
 
-        $this->directory = is_link(rtrim($directory, '/'))
-            ? realpath(dirname($directory)) . '/' . basename($directory)
-            : realpath($directory);
+        if ($path === false) {
+            throw FilesystemException::directoryDoesNotExist($directory);
+        }
+
+        if ($link) {
+            $path = rtrim($path, '/') . '/' . basename($directory);
+        }
+
+        if (!is_dir($path)) {
+            throw FilesystemException::noDirectory($directory);
+        }
+
+        $this->directory = $path;
     }
 
     public function file(string $filename): File
     {
-        $this->ensureFilenameDoesNotContainSlashes($filename);
+        ChildName::ensureValidFilename($filename);
+        $this->ensureDirectoryStillExists();
 
         return ExistingFile::from($this->directory . '/' . $filename);
     }
 
     public function contains(string $filename): bool
     {
-        $this->ensureFilenameDoesNotContainSlashes($filename);
+        ChildName::ensureValidFilename($filename);
 
-        return file_exists($this->directory . '/' . $filename);
+        $this->ensureDirectoryStillExists();
+        $path = $this->directory . '/' . $filename;
+
+        return file_exists($path) || is_link($path);
     }
 
     public function isFile(): bool
@@ -76,15 +91,16 @@ final class ExistingDirectory implements Directory
 
     public function createDirectory(string $subdirectory): Directory
     {
+        ChildName::ensureValidSubdirectory($subdirectory);
         $this->ensureDirectoryStillExists();
 
-        return ExistingDirectory::create($this->asString() . '/' . $subdirectory);
+        return self::create($this->directory . '/' . $subdirectory);
     }
 
     public function createFile(string $filename, string $content): File
     {
+        ChildName::ensureValidFilename($filename);
         $this->ensureDirectoryStillExists();
-        $this->ensureFilenameDoesNotContainSlashes($filename);
 
         $path = $this->directory . '/' . $filename;
 
@@ -119,8 +135,8 @@ final class ExistingDirectory implements Directory
 
     public function deleteFile(string $filename): void
     {
+        ChildName::ensureValidFilename($filename);
         $this->ensureDirectoryStillExists();
-        $this->ensureFilenameDoesNotContainSlashes($filename);
 
         $path = $this->directory . '/' . $filename;
 
@@ -131,16 +147,16 @@ final class ExistingDirectory implements Directory
 
     public function deleteDirectory(string $subdirectory): void
     {
+        ChildName::ensureValidSubdirectory($subdirectory);
         $this->ensureDirectoryStillExists();
-        $this->ensureFilenameDoesNotContainSlashes($subdirectory);
 
         $this->removeDirectory($this->directory . '/' . $subdirectory);
     }
 
     public function subdirectory(string $subdirectory): Directory
     {
+        ChildName::ensureValidSubdirectory($subdirectory);
         $this->ensureDirectoryStillExists();
-        $this->ensureIsSubdirectory($this->directory, $subdirectory);
 
         return new self($this->directory . '/' . $subdirectory);
     }
@@ -156,7 +172,13 @@ final class ExistingDirectory implements Directory
     {
         $this->ensureDirectoryStillExists();
 
-        return count($this->entries()) === 0;
+        foreach (new DirectoryIterator($this->directory) as $entry) {
+            if (!$entry->isDot()) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @return list<File|Directory> */
@@ -266,33 +288,6 @@ final class ExistingDirectory implements Directory
     {
         if (!@rmdir($path)) {
             throw FilesystemException::unableToDelete($path);
-        }
-    }
-
-    private function ensureDirectoryExists(string $directory): void
-    {
-        $realpath = realpath($directory);
-
-        if ($realpath === false) {
-            throw FilesystemException::directoryDoesNotExist($directory);
-        }
-
-        if (!is_dir($realpath)) {
-            throw FilesystemException::noDirectory($directory);
-        }
-    }
-
-    private function ensureFilenameDoesNotContainSlashes(string $filename): void
-    {
-        if (str_contains($filename, '/')) {
-            throw FilesystemException::invalidFilename($filename);
-        }
-    }
-
-    private function ensureIsSubdirectory(string $directory, string $subdirectory): void
-    {
-        if (str_starts_with($subdirectory, '/')) {
-            throw FilesystemException::invalidSubdirectory($subdirectory);
         }
     }
 

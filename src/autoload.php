@@ -7,6 +7,7 @@ spl_autoload_register(
         static $classes = null;
         if ($classes === null) {
             $classes = array(
+                'spriebsch\\filesystem\\childname' => '/ChildName.php',
                 'spriebsch\\filesystem\\directory' => '/Directory.php',
                 'spriebsch\\filesystem\\existingdirectory' => '/ExistingDirectory.php',
                 'spriebsch\\filesystem\\existingfile' => '/ExistingFile.php',

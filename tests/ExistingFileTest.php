@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(ExistingFile::class)]
 #[CoversClass(FilesystemException::class)]
 #[UsesClass(ExistingDirectory::class)]
+#[UsesClass(ChildName::class)]
 final class ExistingFileTest extends FileTestCase
 {
     use TemporaryDirectory;

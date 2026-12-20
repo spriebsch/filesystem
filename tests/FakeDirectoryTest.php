@@ -17,7 +17,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(FakeDirectory::class)]
 #[CoversClass(FilesystemException::class)]
 #[UsesClass(FakeFile::class)]
-class FakeDirectoryTest extends DirectoryTestCase
+#[CoversClass(ChildName::class)]
+final class FakeDirectoryTest extends DirectoryTestCase
 {
     private const PATH = '/some/path/that/does/not/even/exist';
 

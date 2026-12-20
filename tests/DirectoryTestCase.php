@@ -123,5 +123,28 @@ abstract class DirectoryTestCase extends TestCase
         $this->assertFalse($root->contains('child'));
     }
 
+    #[\PHPUnit\Framework\Attributes\DataProvider('invalidNames')]
+    public function test_invalid_child_names_are_rejected(string $name, string $method): void
+    {
+        $directory = $this->directory();
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('Invalid');
+
+        if ($method === 'createFile') {
+            $directory->createFile($name, '');
+        } else {
+            $directory->$method($name);
+        }
+    }
+
+    public static function invalidNames(): iterable
+    {
+        foreach (['', '.', '..', 'a/b', 'a\\b', "bad\0name"] as $name) {
+            foreach (['file', 'contains', 'createFile', 'deleteFile', 'createDirectory', 'subdirectory', 'deleteDirectory'] as $method) {
+                yield [$name, $method];
+            }
+        }
+    }
+
     abstract protected function directory(): Directory;
 }

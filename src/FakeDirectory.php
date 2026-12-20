@@ -13,7 +13,7 @@ namespace spriebsch\filesystem;
 
 final class FakeDirectory implements Directory
 {
-    private string $path;
+    private readonly string $path;
     private bool $deleted = false;
 
     /** @var array<string|int, FakeDirectory> */
@@ -24,11 +24,13 @@ final class FakeDirectory implements Directory
 
     public function __construct(string $path, private ?self $parent = null)
     {
-        $this->path = rtrim($path, '/') ?: '/';
+        $path = rtrim($path, '/');
+        $this->path = $path === '' ? '/' : $path;
     }
 
     public function file(string $filename): File
     {
+        ChildName::ensureValidFilename($filename);
         $this->ensureExists();
 
         if (isset($this->subdirectories[$filename])) {
@@ -40,6 +42,7 @@ final class FakeDirectory implements Directory
 
     public function contains(string $filename): bool
     {
+        ChildName::ensureValidFilename($filename);
         $this->ensureExists();
 
         return isset($this->files[$filename]) || isset($this->subdirectories[$filename]);
@@ -61,6 +64,7 @@ final class FakeDirectory implements Directory
 
     public function createDirectory(string $subdirectory): Directory
     {
+        ChildName::ensureValidSubdirectory($subdirectory);
         $path = $this->childPath($subdirectory);
 
         if ($this->contains($subdirectory)) {
@@ -83,6 +87,7 @@ final class FakeDirectory implements Directory
 
     public function deleteFile(string $filename): void
     {
+        ChildName::ensureValidFilename($filename);
         $this->ensureExists();
         unset($this->files[$filename]);
     }
@@ -101,6 +106,7 @@ final class FakeDirectory implements Directory
 
     public function subdirectory(string $subdirectory): Directory
     {
+        ChildName::ensureValidSubdirectory($subdirectory);
         $this->ensureExists();
 
         return $this->subdirectories[$subdirectory] ?? throw FilesystemException::directoryDoesNotExist($subdirectory);

@@ -16,6 +16,7 @@ use PHPUnit\Framework\Attributes\UsesClass;
 
 #[CoversClass(FakeFile::class)]
 #[UsesClass(FakeDirectory::class)]
+#[UsesClass(ChildName::class)]
 final class FakeFileTest extends FileTestCase
 {
     protected function directory(): Directory

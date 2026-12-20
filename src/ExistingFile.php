@@ -13,7 +13,7 @@ namespace spriebsch\filesystem;
 
 final class ExistingFile implements File
 {
-    private string $filename;
+    private readonly string $filename;
 
     public static function from(string $name): self
     {
@@ -22,9 +22,17 @@ final class ExistingFile implements File
 
     private function __construct(string $filename)
     {
-        $this->ensureFileExists($filename);
+        $path = realpath($filename);
 
-        $this->filename = realpath($filename);
+        if ($path === false) {
+            throw FilesystemException::fileDoesNotExist($filename);
+        }
+
+        if (!is_file($path)) {
+            throw FilesystemException::noFile($filename);
+        }
+
+        $this->filename = $path;
     }
 
     public function isFile(): bool
@@ -80,19 +88,6 @@ final class ExistingFile implements File
     public function asString(): string
     {
         return $this->filename;
-    }
-
-    private function ensureFileExists(string $filename): void
-    {
-        $realpath = realpath($filename);
-
-        if ($realpath === false) {
-            throw FilesystemException::fileDoesNotExist($filename);
-        }
-
-        if (!is_file($realpath)) {
-            throw FilesystemException::noFile($filename);
-        }
     }
 
     private function ensureFileStillExists(): void

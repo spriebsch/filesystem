@@ -18,7 +18,8 @@ use PHPUnit\Framework\Attributes\UsesClass;
 #[CoversClass(FilesystemException::class)]
 #[UsesClass(Filesystem::class)]
 #[UsesClass(ExistingFile::class)]
-class ExistingDirectoryTest extends DirectoryTestCase
+#[CoversClass(ChildName::class)]
+final class ExistingDirectoryTest extends DirectoryTestCase
 {
     use TemporaryDirectory;
 
@@ -111,7 +112,7 @@ class ExistingDirectoryTest extends DirectoryTestCase
             $root->createFile('link', 'content');
         } finally {
             $this->assertFalse($root->contains('missing'));
-            }
+        }
     }
 
     public function test_file_rejects_a_directory(): void
@@ -128,6 +129,15 @@ class ExistingDirectoryTest extends DirectoryTestCase
         $this->expectExceptionMessage('is not a directory');
 
         ExistingDirectory::from(__FILE__);
+    }
+
+    public function test_a_broken_link_makes_the_directory_nonempty(): void
+    {
+        $root = $this->directory();
+        symlink($root->asString() . '/missing', $root->asString() . '/link');
+
+        $this->assertFalse($root->isEmpty());
+        $this->assertTrue($root->contains('link'));
     }
 
     public function test_can_access_subdirectory(): void

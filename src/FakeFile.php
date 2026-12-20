@@ -14,7 +14,7 @@ namespace spriebsch\filesystem;
 final class FakeFile implements File
 {
     public function __construct(
-        private string $filename,
+        private readonly string $filename,
         private string $content,
         private readonly mixed $require = null,
         private readonly ?Directory $directory = null
