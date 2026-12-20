@@ -65,6 +65,11 @@ class FilesystemException extends RuntimeException
         return new self(sprintf('Unable to delete "%s"', $path));
     }
 
+    public static function unableToOverwrite(string $filename): self
+    {
+        return new self(sprintf('Unable to overwrite file "%s"', $filename));
+    }
+
     public static function unableToLoad(string $filename): self
     {
         return new self(sprintf('Unable to load file "%s"', $filename));

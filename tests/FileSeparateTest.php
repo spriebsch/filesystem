@@ -19,6 +19,23 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(FilesystemException::class)]
 class FileSeparateTest extends TestCase
 {
+    public function test_short_write_is_reported(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'short-write-');
+        $file = ExistingFile::from($path);
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('Unable to overwrite');
+
+        FilePutContents::$shortWrite = true;
+
+        try {
+            $file->overwrite('content');
+        } finally {
+            FilePutContents::$shortWrite = false;
+            unlink($path);
+        }
+    }
+
     public function test_exception_when_not_readable(): void
     {
         $this->expectException(FilesystemException::class);
@@ -58,4 +75,18 @@ function file_get_contents(string $filename): string|false
     }
 
     return \file_get_contents($filename);
+}
+
+class FilePutContents
+{
+    public static bool $shortWrite = false;
+}
+
+function file_put_contents(string $filename, string $content): int|false
+{
+    if (FilePutContents::$shortWrite) {
+        return 0;
+    }
+
+    return \file_put_contents($filename, $content);
 }

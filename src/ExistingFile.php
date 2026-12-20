@@ -54,7 +54,7 @@ final class ExistingFile extends Filesystem implements File
     {
         $this->ensureFileStillExists();
 
-        $content = file_get_contents($this->filename);
+        $content = @file_get_contents($this->filename);
 
         if ($content === false) {
             throw FilesystemException::unableToLoad($this->filename);
@@ -67,7 +67,9 @@ final class ExistingFile extends Filesystem implements File
     {
         $this->ensureFileStillExists();
 
-        file_put_contents($this->filename, $content);
+        if (@file_put_contents($this->filename, $content) !== strlen($content)) {
+            throw FilesystemException::unableToOverwrite($this->filename);
+        }
     }
 
     public function asString(): string

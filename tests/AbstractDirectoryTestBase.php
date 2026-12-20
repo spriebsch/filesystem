@@ -115,5 +115,15 @@ abstract class AbstractDirectoryTestBase extends TestCase
         $file->load();
     }
 
+    public function test_nonempty_directory_cannot_be_removed(): void
+    {
+        $root = $this->directory();
+        $root->createDirectory('child')->createFile('keep', 'content');
+
+        $this->expectException(FilesystemException::class);
+
+        $root->deleteDirectory('child');
+    }
+
     abstract protected function directory(): Directory;
 }

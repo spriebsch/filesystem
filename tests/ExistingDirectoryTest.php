@@ -159,6 +159,20 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $root->deleteAllFilesAndDirectoriesRecursively();
     }
 
+    public function test_creation_does_not_follow_a_dangling_link(): void
+    {
+        $root = $this->directory();
+        symlink($root->asString() . '/missing', $root->asString() . '/link');
+
+        try {
+            $this->expectException(FilesystemException::class);
+            $root->createFile('link', 'content');
+        } finally {
+            $this->assertFalse($root->exists('missing'));
+            $root->deleteAllFilesAndDirectoriesRecursively();
+        }
+    }
+
     public function test_can_access_subdirectory(): void
     {
         $parentDirectory = Filesystem::from(__DIR__ . '/..');

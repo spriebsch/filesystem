@@ -83,17 +83,33 @@ final class ExistingDirectory extends Filesystem implements Directory
 
         $path = $this->directory . '/' . $filename;
 
-        if (is_file($path)) {
+        if (is_link($path)) {
             throw FilesystemException::fileExists($path);
         }
 
-        $result = file_put_contents($path, $content);
+        $stream = @fopen($path, 'xb');
 
-        if ($result === false || !is_file($path)) {
+        if ($stream === false) {
+            if (file_exists($path) || is_link($path)) {
+                throw FilesystemException::fileExists($path);
+            }
+
             throw FilesystemException::failedToCreateFile($path);
         }
 
-        return Filesystem::from($path);
+        try {
+            $written = @fwrite($stream, $content);
+        } finally {
+            $closed = @fclose($stream);
+        }
+
+        if ($written !== strlen($content) || !$closed) {
+            $this->unlink($path);
+
+            throw FilesystemException::failedToCreateFile($path);
+        }
+
+        return ExistingFile::from($path);
     }
 
     public function deleteFile(string $filename): void
@@ -101,11 +117,11 @@ final class ExistingDirectory extends Filesystem implements Directory
         $this->ensureDirectoryStillExists();
         $this->ensureFilenameDoesNotContainSlashes($filename);
 
-        if (!is_file($this->directory . '/' . $filename)) {
-            return;
-        }
+        $path = $this->directory . '/' . $filename;
 
-        unlink($this->directory . '/' . $filename);
+        if (is_file($path) || is_link($path)) {
+            $this->unlink($path);
+        }
     }
 
     public function deleteDirectory(string $subdirectory): void
@@ -113,7 +129,7 @@ final class ExistingDirectory extends Filesystem implements Directory
         $this->ensureDirectoryStillExists();
         $this->ensureFilenameDoesNotContainSlashes($subdirectory);
 
-        rmdir($this->directory . '/' . $subdirectory);
+        $this->removeDirectory($this->directory . '/' . $subdirectory);
     }
 
     public function subdirectory(string $subdirectory): Directory
@@ -176,8 +192,10 @@ final class ExistingDirectory extends Filesystem implements Directory
     {
         $this->ensureDirectoryStillExists();
 
-        foreach ($this->allFiles() as $file) {
-            $this->deleteFile(basename($file->asString()));
+        foreach (new DirectoryIterator($this->directory) as $entry) {
+            if ($entry->isLink() || $entry->isFile()) {
+                $this->unlink($entry->getPathname());
+            }
         }
     }
 
@@ -186,7 +204,7 @@ final class ExistingDirectory extends Filesystem implements Directory
         $this->ensureDirectoryStillExists();
 
         if (is_link($this->directory)) {
-            unlink($this->directory);
+            $this->unlink($this->directory);
 
             return;
         }
@@ -198,13 +216,13 @@ final class ExistingDirectory extends Filesystem implements Directory
 
         foreach ($iterator as $entry) {
             if ($entry->isLink() || !$entry->isDir()) {
-                unlink($entry->getPathname());
+                $this->unlink($entry->getPathname());
             } else {
-                rmdir($entry->getPathname());
+                $this->removeDirectory($entry->getPathname());
             }
         }
 
-        rmdir($this->directory);
+        $this->removeDirectory($this->directory);
     }
 
     public function asString(): string
@@ -212,6 +230,20 @@ final class ExistingDirectory extends Filesystem implements Directory
         $this->ensureDirectoryStillExists();
 
         return $this->directory;
+    }
+
+    private function unlink(string $path): void
+    {
+        if (!@unlink($path)) {
+            throw FilesystemException::unableToDelete($path);
+        }
+    }
+
+    private function removeDirectory(string $path): void
+    {
+        if (!@rmdir($path)) {
+            throw FilesystemException::unableToDelete($path);
+        }
     }
 
     private function ensureDirectoryExists(string $directory): void
