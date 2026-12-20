@@ -26,6 +26,9 @@
   "require": {
     "php": "^8.3"
   },
+  "suggest": {
+    "rector/rector": "Migrating from 1.x? See vendor/spriebsch/filesystem/UPGRADE.md and run rector/filesystem-2.php."
+  },
   "scripts": {
     "post-autoload-dump": "composer generate-autoloader",
     "generate-autoloader": [
