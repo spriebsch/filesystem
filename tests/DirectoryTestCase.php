@@ -158,5 +158,28 @@ abstract class DirectoryTestCase extends TestCase
         }
     }
 
+    public function test_a_directory_cannot_be_opened_as_a_file(): void
+    {
+        $directory = $this->directory();
+        $directory->createDirectory('child');
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('is not a file');
+
+        $directory->file('child');
+    }
+
+    public function test_a_deleted_directory_cannot_be_listed(): void
+    {
+        $directory = $this->directory();
+        $child = $directory->createDirectory('child');
+        $directory->deleteDirectory('child');
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage('does not exist any more');
+
+        $child->entries();
+    }
+
     abstract protected function directory(): Directory;
 }

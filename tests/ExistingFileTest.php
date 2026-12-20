@@ -62,6 +62,14 @@ final class ExistingFileTest extends FileTestCase
         $file->$method();
     }
 
+    public function test_file_factory_rejects_directory_paths(): void
+    {
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('"%s" is not a file', __DIR__));
+
+        ExistingFile::from(__DIR__);
+    }
+
     public function test_when_does_not_exist(): void
     {
         $this->expectException(FilesystemException::class);

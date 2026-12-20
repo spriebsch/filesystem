@@ -55,4 +55,29 @@ final class FakeDirectoryTest extends DirectoryTestCase
 
         $this->assertSame(self::PATH . '/' . $subdirectory, $directory->asString());
     }
+
+    public function test_standalone_directory_is_registered_in_its_parent(): void
+    {
+        $child = new FakeDirectory('/reports/daily');
+        $parent = $child->parentDirectory();
+
+        $this->assertSame('/reports', $parent->asString());
+        $this->assertSame($child, $parent->subdirectory('daily'));
+    }
+
+    public function test_root_is_its_own_parent(): void
+    {
+        $root = new FakeDirectory('/');
+
+        $this->assertSame($root, $root->parentDirectory());
+    }
+
+    public function test_parent_of_standalone_file_preserves_its_content(): void
+    {
+        $file = new FakeFile('/reports/daily.txt', 'report');
+        $directory = $file->directory();
+
+        $this->assertSame('/reports', $directory->asString());
+        $this->assertSame('report', $directory->file('daily.txt')->load());
+    }
 }

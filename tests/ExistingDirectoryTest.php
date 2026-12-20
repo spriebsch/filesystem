@@ -23,6 +23,8 @@ final class ExistingDirectoryTest extends DirectoryTestCase
 {
     use TemporaryDirectory;
 
+    public static ?string $failOperation = null;
+
     public function test_creation_writes_content_to_disk(): void
     {
         $file = $this->directory()->createFile('example', 'content');
@@ -250,4 +252,92 @@ final class ExistingDirectoryTest extends DirectoryTestCase
 
         $directory->$method();
     }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['clear'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['deleteFiles'])]
+    public function test_deletion_through_a_directory_link_is_rejected(string $method): void
+    {
+        $root = $this->directory();
+        $target = $root->createDirectory('target');
+        $file = $target->createFile('keep', 'safe');
+        $link = $root->asString() . '/link';
+        symlink($target->asString(), $link);
+
+        try {
+            $this->expectException(FilesystemException::class);
+            $this->expectExceptionMessage(sprintf('Unable to delete "%s"', $link));
+
+            $root->subdirectory('link')->$method();
+        } finally {
+            $this->assertTrue(is_link($link));
+            $this->assertSame('safe', $file->load());
+        }
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['fopen'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['fwrite'])]
+    public function test_failed_creation_leaves_no_partial_file(string $operation): void
+    {
+        $directory = $this->directory();
+        $path = $directory->asString() . '/report';
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Failed to create file "%s"', $path));
+
+        self::$failOperation = $operation;
+
+        try {
+            $directory->createFile('report', 'content');
+        } finally {
+            self::$failOperation = null;
+            $this->assertFileDoesNotExist($path);
+        }
+    }
+
+    public function test_failed_unlink_reports_the_path_and_preserves_the_file(): void
+    {
+        $directory = $this->directory();
+        $file = $directory->createFile('report', 'content');
+
+        $this->expectException(FilesystemException::class);
+        $this->expectExceptionMessage(sprintf('Unable to delete "%s"', $file->asString()));
+
+        self::$failOperation = 'unlink';
+
+        try {
+            $directory->deleteFile('report');
+        } finally {
+            self::$failOperation = null;
+            $this->assertSame('content', $file->load());
+        }
+    }
+}
+
+/** @return resource|false */
+function fopen(string $filename, string $mode)
+{
+    if (ExistingDirectoryTest::$failOperation === 'fopen') {
+        return false;
+    }
+
+    return \fopen($filename, $mode);
+}
+
+/** @param resource $stream */
+function fwrite($stream, string $content): int|false
+{
+    if (ExistingDirectoryTest::$failOperation === 'fwrite') {
+        return \fwrite($stream, $content, 1);
+    }
+
+    return \fwrite($stream, $content);
+}
+
+function unlink(string $filename): bool
+{
+    if (ExistingDirectoryTest::$failOperation === 'unlink') {
+        return false;
+    }
+
+    return \unlink($filename);
 }

@@ -20,6 +20,20 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(FilesystemException::class)]
 class FilesystemTest extends TestCase
 {
+    public function test_factory_has_a_private_stateless_constructor(): void
+    {
+        $factory = new \ReflectionClass(Filesystem::class);
+        $constructor = $factory->getConstructor();
+
+        $this->assertNotNull($constructor);
+        $this->assertTrue($constructor->isPrivate());
+
+        $instance = $factory->newInstanceWithoutConstructor();
+        $constructor->invoke($instance);
+
+        $this->assertSame([], (array) $instance);
+    }
+
     public function test_can_be_created_from_file(): void
     {
         $this->assertInstanceOf(ExistingFile::class, Filesystem::from(__FILE__));
