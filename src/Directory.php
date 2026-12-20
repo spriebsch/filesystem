@@ -15,7 +15,7 @@ interface Directory
 {
     public function file(string $filename): File;
 
-    public function exists(string $filename): bool;
+    public function contains(string $filename): bool;
 
     public function isFile(): bool;
 
@@ -35,13 +35,17 @@ interface Directory
 
     public function isEmpty(): bool;
 
-    public function allFiles(): array;
+    /** @return list<File|Directory> */
+    public function entries(): array;
 
-    public function allFilesRecursively(): array;
+    /** @return list<File> */
+    public function filesRecursively(): array;
 
-    public function deleteAllFiles(): void;
+    public function deleteFiles(): void;
 
-    public function deleteAllFilesAndDirectoriesRecursively(): void;
+    public function clear(): void;
+
+    public function deleteRecursively(): void;
 
     public function asString(): string;
 }

@@ -38,7 +38,7 @@ final class FakeDirectory implements Directory
         return $this->files[$filename] ?? throw FilesystemException::fileDoesNotExist($this->childPath($filename));
     }
 
-    public function exists(string $filename): bool
+    public function contains(string $filename): bool
     {
         $this->ensureExists();
 
@@ -63,7 +63,7 @@ final class FakeDirectory implements Directory
     {
         $path = $this->childPath($subdirectory);
 
-        if ($this->exists($subdirectory)) {
+        if ($this->contains($subdirectory)) {
             throw FilesystemException::directoryExists($path);
         }
 
@@ -74,7 +74,7 @@ final class FakeDirectory implements Directory
     {
         $path = $this->childPath($filename);
 
-        if ($this->exists($filename)) {
+        if ($this->contains($filename)) {
             throw FilesystemException::fileExists($path);
         }
 
@@ -129,38 +129,45 @@ final class FakeDirectory implements Directory
         return $this->files === [] && $this->subdirectories === [];
     }
 
-    public function allFiles(): array
+    /** @return list<File|Directory> */
+    public function entries(): array
     {
         $this->ensureExists();
 
         return array_values($this->files + $this->subdirectories);
     }
 
-    public function allFilesRecursively(): array
+    /** @return list<File> */
+    public function filesRecursively(): array
     {
         $this->ensureExists();
         $files = array_values($this->files);
 
         foreach ($this->subdirectories as $directory) {
-            array_push($files, ...$directory->allFilesRecursively());
+            array_push($files, ...$directory->filesRecursively());
         }
 
         return $files;
     }
 
-    public function deleteAllFiles(): void
+    public function deleteFiles(): void
     {
         $this->ensureExists();
         $this->files = [];
     }
 
-    public function deleteAllFilesAndDirectoriesRecursively(): void
+    public function clear(): void
     {
-        $this->deleteAllFiles();
+        $this->deleteFiles();
 
         foreach ($this->subdirectories as $directory) {
-            $directory->deleteAllFilesAndDirectoriesRecursively();
+            $directory->deleteRecursively();
         }
+    }
+
+    public function deleteRecursively(): void
+    {
+        $this->clear();
 
         if ($this->parent !== null) {
             unset($this->parent->subdirectories[basename($this->path)]);

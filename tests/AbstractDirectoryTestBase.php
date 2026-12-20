@@ -21,7 +21,7 @@ abstract class AbstractDirectoryTestBase extends TestCase
             return;
         }
 
-        $testDirectory->deleteAllFilesAndDirectoriesRecursively();
+        $testDirectory->deleteRecursively();
     }
 
     public function test_a_directory_is_no_file(): void
@@ -47,7 +47,7 @@ abstract class AbstractDirectoryTestBase extends TestCase
 
             unlink($path);
         } else {
-            $files = $directory->allFiles();
+            $files = $directory->entries();
 
             $this->assertCount(1, $files);
 
@@ -78,11 +78,11 @@ abstract class AbstractDirectoryTestBase extends TestCase
         $child->file('a')->overwrite('new');
 
         $this->assertSame('new', $root->subdirectory('child')->file('a')->load());
-        $this->assertTrue($child->file('a')->directory()->parentDirectory()->exists('child'));
-        $this->assertCount(1, $root->allFiles());
-        $this->assertSame('new', $root->allFilesRecursively()[0]->load());
-        $root->deleteAllFiles();
-        $this->assertTrue($root->exists('child'));
+        $this->assertTrue($child->file('a')->directory()->parentDirectory()->contains('child'));
+        $this->assertCount(1, $root->entries());
+        $this->assertSame('new', $root->filesRecursively()[0]->load());
+        $root->deleteFiles();
+        $this->assertTrue($root->contains('child'));
         $child->deleteFile('a');
         $root->deleteDirectory('child');
         $this->assertTrue($root->isEmpty());
@@ -123,6 +123,22 @@ abstract class AbstractDirectoryTestBase extends TestCase
         $this->expectException(FilesystemException::class);
 
         $root->deleteDirectory('child');
+    }
+
+    public function test_clear_keeps_the_directory_and_recursive_delete_removes_it(): void
+    {
+        $root = $this->directory();
+        $child = $root->createDirectory('child');
+        $child->createDirectory('nested')->createFile('a', 'content');
+
+        $child->clear();
+
+        $this->assertTrue($root->contains('child'));
+        $this->assertTrue($child->isEmpty());
+
+        $child->deleteRecursively();
+
+        $this->assertFalse($root->contains('child'));
     }
 
     abstract protected function directory(): Directory;

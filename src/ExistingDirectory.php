@@ -53,7 +53,7 @@ final class ExistingDirectory implements Directory
         return ExistingFile::from($this->directory . '/' . $filename);
     }
 
-    public function exists(string $filename): bool
+    public function contains(string $filename): bool
     {
         $this->ensureFilenameDoesNotContainSlashes($filename);
 
@@ -156,10 +156,11 @@ final class ExistingDirectory implements Directory
     {
         $this->ensureDirectoryStillExists();
 
-        return count($this->allFiles()) === 0;
+        return count($this->entries()) === 0;
     }
 
-    public function allFiles(): array
+    /** @return list<File|Directory> */
+    public function entries(): array
     {
         $this->ensureDirectoryStillExists();
 
@@ -176,7 +177,8 @@ final class ExistingDirectory implements Directory
         return $result;
     }
 
-    public function allFilesRecursively(): array
+    /** @return list<File> */
+    public function filesRecursively(): array
     {
         $this->ensureDirectoryStillExists();
 
@@ -187,15 +189,21 @@ final class ExistingDirectory implements Directory
         );
 
         foreach ($iterator as $item) {
-            $result[] = Filesystem::from($item->getPathname());
+            if ($item->isFile()) {
+                $result[] = ExistingFile::from($item->getPathname());
+            }
         }
 
         return $result;
     }
 
-    public function deleteAllFiles(): void
+    public function deleteFiles(): void
     {
         $this->ensureDirectoryStillExists();
+
+        if (is_link($this->directory)) {
+            throw FilesystemException::unableToDelete($this->directory);
+        }
 
         foreach (new DirectoryIterator($this->directory) as $entry) {
             if ($entry->isLink() || $entry->isFile()) {
@@ -204,7 +212,7 @@ final class ExistingDirectory implements Directory
         }
     }
 
-    public function deleteAllFilesAndDirectoriesRecursively(): void
+    public function deleteRecursively(): void
     {
         $this->ensureDirectoryStillExists();
 
@@ -212,6 +220,18 @@ final class ExistingDirectory implements Directory
             $this->unlink($this->directory);
 
             return;
+        }
+
+        $this->clear();
+        $this->removeDirectory($this->directory);
+    }
+
+    public function clear(): void
+    {
+        $this->ensureDirectoryStillExists();
+
+        if (is_link($this->directory)) {
+            throw FilesystemException::unableToDelete($this->directory);
         }
 
         $iterator = new RecursiveIteratorIterator(
@@ -226,8 +246,6 @@ final class ExistingDirectory implements Directory
                 $this->removeDirectory($entry->getPathname());
             }
         }
-
-        $this->removeDirectory($this->directory);
     }
 
     public function asString(): string

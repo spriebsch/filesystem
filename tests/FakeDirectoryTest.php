@@ -32,11 +32,11 @@ class FakeDirectoryTest extends AbstractDirectoryTestBase
         $directory->createFile('the-filename', 'the-content');
 
         $this->assertTrue(
-            $directory->exists('the-filename')
+            $directory->contains('the-filename')
         );
 
         $this->assertFalse(
-            $directory->exists('does-not-exist')
+            $directory->contains('does-not-exist')
         );
     }
 

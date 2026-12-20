@@ -122,7 +122,7 @@ class FilesystemTest extends TestCase
         $directory = $this->testDirectory();
         $directory->createFile('the-filename', 'the-content');
 
-        $directory->deleteAllFiles();
+        $directory->deleteFiles();
 
         $this->assertTrue($directory->isEmpty());
 
@@ -161,7 +161,7 @@ class FilesystemTest extends TestCase
         $subdirectory = $directory->createDirectory('the-subdirectory');
         $subdirectory->createFile('the-filename', 'the-content');
 
-        $directory->deleteAllFilesAndDirectoriesRecursively();
+        $directory->deleteRecursively();
 
         $this->assertDirectoryDoesNotExist($name);
     }
@@ -181,7 +181,7 @@ class FilesystemTest extends TestCase
 
     public function test_iterates_over_directory(): void
     {
-        $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFiles();
+        $files = Filesystem::from(__DIR__ . '/testdata/directory')->entries();
 
         $files = array_map(
             fn(File|Directory $file) => $file->asString(),
@@ -197,7 +197,7 @@ class FilesystemTest extends TestCase
 
     public function test_iterates_over_directory_recursively(): void
     {
-        $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFilesRecursively();
+        $files = Filesystem::from(__DIR__ . '/testdata/directory')->filesRecursively();
 
         $files = array_map(
             fn(File|Directory $file) => $file->asString(),
@@ -280,7 +280,7 @@ class FilesystemTest extends TestCase
 
     private function cleanUpTestDirectory(ExistingDirectory $testDirectory): void
     {
-        $testDirectory->deleteAllFilesAndDirectoriesRecursively();
+        $testDirectory->deleteRecursively();
     }
 
     private function temporaryDirectory(): string

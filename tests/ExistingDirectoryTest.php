@@ -83,7 +83,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $directory = $this->testDirectory();
         $directory->createFile('the-filename', 'the-content');
 
-        $directory->deleteAllFiles();
+        $directory->deleteFiles();
 
         $this->assertTrue($directory->isEmpty());
 
@@ -122,7 +122,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $subdirectory = $directory->createDirectory('the-subdirectory');
         $subdirectory->createFile('the-filename', 'the-content');
 
-        $directory->deleteAllFilesAndDirectoriesRecursively();
+        $directory->deleteRecursively();
 
         $this->assertDirectoryDoesNotExist($name);
     }
@@ -137,11 +137,11 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         symlink($target->asString(), $nested->asString() . '/link');
         symlink($root->asString() . '/missing', $nested->asString() . '/broken');
 
-        $tree->deleteAllFilesAndDirectoriesRecursively();
+        $tree->deleteRecursively();
 
-        $this->assertFalse($root->exists('tree'));
+        $this->assertFalse($root->contains('tree'));
         $this->assertSame('safe', $target->file('keep')->load());
-        $root->deleteAllFilesAndDirectoriesRecursively();
+        $root->deleteRecursively();
     }
 
     public function test_recursive_deletion_of_a_link_removes_only_the_link(): void
@@ -152,11 +152,11 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
         $link = $root->asString() . '/link';
         symlink($target->asString(), $link);
 
-        Filesystem::from($link)->deleteAllFilesAndDirectoriesRecursively();
+        Filesystem::from($link)->deleteRecursively();
 
         $this->assertFalse(is_link($link));
         $this->assertSame('safe', $target->file('keep')->load());
-        $root->deleteAllFilesAndDirectoriesRecursively();
+        $root->deleteRecursively();
     }
 
     public function test_creation_does_not_follow_a_dangling_link(): void
@@ -168,8 +168,8 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
             $this->expectException(FilesystemException::class);
             $root->createFile('link', 'content');
         } finally {
-            $this->assertFalse($root->exists('missing'));
-            $root->deleteAllFilesAndDirectoriesRecursively();
+            $this->assertFalse($root->contains('missing'));
+            $root->deleteRecursively();
         }
     }
 
@@ -208,17 +208,17 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
     public function test_can_check_file_existence(): void
     {
         $this->assertTrue(
-            Filesystem::from(__DIR__)->exists(basename(__FILE__))
+            Filesystem::from(__DIR__)->contains(basename(__FILE__))
         );
 
         $this->assertFalse(
-            Filesystem::from(__DIR__)->exists('does-not-exist')
+            Filesystem::from(__DIR__)->contains('does-not-exist')
         );
     }
 
     public function test_iterates_over_directory(): void
     {
-        $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFiles();
+        $files = Filesystem::from(__DIR__ . '/testdata/directory')->entries();
 
         $files = array_map(
             fn(File|Directory $file) => $file->asString(),
@@ -234,7 +234,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
 
     public function test_iterates_over_directory_recursively(): void
     {
-        $files = Filesystem::from(__DIR__ . '/testdata/directory')->allFilesRecursively();
+        $files = Filesystem::from(__DIR__ . '/testdata/directory')->filesRecursively();
 
         $files = array_map(
             fn(File|Directory $file) => $file->asString(),
@@ -321,7 +321,7 @@ class ExistingDirectoryTest extends AbstractDirectoryTestBase
             return;
         }
 
-        $testDirectory->deleteAllFilesAndDirectoriesRecursively();
+        $testDirectory->deleteRecursively();
     }
 
     private function temporaryDirectory(): string

@@ -83,7 +83,7 @@ final class FakeFile implements File
 
     private function ensureExists(): void
     {
-        if ($this->directory !== null && !$this->directory->exists(basename($this->filename))) {
+        if ($this->directory !== null && !$this->directory->contains(basename($this->filename))) {
             throw FilesystemException::fileDoesNotExistAnyMore($this->filename);
         }
     }
