@@ -53,7 +53,7 @@ abstract class AbstractDirectoryTestBase extends TestCase
 
             $file = $files[0];
 
-            $this->assertSame($filename, $file->asString());
+            $this->assertSame($directory->asString() . '/' . $filename, $file->asString());
             $this->assertSame($content, $file->load());
         }
     }
@@ -68,6 +68,51 @@ abstract class AbstractDirectoryTestBase extends TestCase
         $this->expectExceptionMessage(sprintf('File "%s" exists', $file->asString()));
 
         $directory->createFile($filename, 'the-content');
+    }
+
+    public function test_changes_survive_navigation(): void
+    {
+        $root = $this->directory();
+        $child = $root->createDirectory('child');
+        $child->createFile('a', 'old');
+        $child->file('a')->overwrite('new');
+
+        $this->assertSame('new', $root->subdirectory('child')->file('a')->load());
+        $this->assertTrue($child->file('a')->directory()->parentDirectory()->exists('child'));
+        $this->assertCount(1, $root->allFiles());
+        $this->assertSame('new', $root->allFilesRecursively()[0]->load());
+        $root->deleteAllFiles();
+        $this->assertTrue($root->exists('child'));
+        $child->deleteFile('a');
+        $root->deleteDirectory('child');
+        $this->assertTrue($root->isEmpty());
+    }
+
+    public function test_missing_subdirectory_is_rejected(): void
+    {
+        $this->expectException(FilesystemException::class);
+
+        $this->directory()->subdirectory('missing');
+    }
+
+    public function test_duplicate_subdirectory_is_rejected(): void
+    {
+        $root = $this->directory();
+        $root->createDirectory('child');
+        $this->expectException(FilesystemException::class);
+
+        $root->createDirectory('child');
+    }
+
+    public function test_a_deleted_file_cannot_be_loaded(): void
+    {
+        $root = $this->directory();
+        $file = $root->createFile('a', 'content');
+        $root->deleteFile('a');
+
+        $this->expectException(FilesystemException::class);
+
+        $file->load();
     }
 
     abstract protected function directory(): Directory;

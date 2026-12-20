@@ -14,110 +14,173 @@ namespace spriebsch\filesystem;
 final class FakeDirectory implements Directory
 {
     private string $path;
+    private bool $deleted = false;
+
+    /** @var array<string|int, FakeDirectory> */
     private array $subdirectories = [];
-    private array $files          = [];
 
-    public function __construct(string $path)
+    /** @var array<string|int, FakeFile> */
+    private array $files = [];
+
+    public function __construct(string $path, private ?self $parent = null)
     {
-        if (str_ends_with($path, '/')) {
-            $path = substr($path, 0, -1);
-        }
-
-        $this->path = $path;
+        $this->path = rtrim($path, '/') ?: '/';
     }
 
     public function file(string $filename): File
     {
-        if (!isset($this->files[$filename])) {
-            throw FilesystemException::doesNotExist($filename);
-        }
+        $this->ensureExists();
 
-        return new FakeFile($filename, $this->files[$filename]->load());
+        return $this->files[$filename] ?? throw FilesystemException::doesNotExist($filename);
     }
 
     public function exists(string $filename): bool
     {
-        return isset($this->files[$filename]);
+        $this->ensureExists();
+
+        return isset($this->files[$filename]) || isset($this->subdirectories[$filename]);
     }
 
     public function isFile(): bool
     {
+        $this->ensureExists();
+
         return false;
     }
 
     public function isDirectory(): bool
     {
+        $this->ensureExists();
+
         return true;
     }
 
     public function createDirectory(string $subdirectory): Directory
     {
-        $this->subdirectories[] = $subdirectory;
+        $path = $this->childPath($subdirectory);
 
-        return new self($this->path . '/' . $subdirectory);
+        if ($this->exists($subdirectory)) {
+            throw FilesystemException::directoryExists($path);
+        }
+
+        return $this->subdirectories[$subdirectory] = new self($path, $this);
     }
 
     public function createFile(string $filename, string $content): File
     {
-        if (isset($this->files[$filename])) {
-            throw FilesystemException::fileExists($filename);
+        $path = $this->childPath($filename);
+
+        if ($this->exists($filename)) {
+            throw FilesystemException::fileExists($path);
         }
 
-        $file = new FakeFile($filename, $content);
-
-        $this->files[$filename] = $file;
-
-        return $file;
+        return $this->files[$filename] = new FakeFile($path, $content, directory: $this);
     }
 
     public function deleteFile(string $filename): void
     {
+        $this->ensureExists();
         unset($this->files[$filename]);
     }
 
     public function deleteDirectory(string $subdirectory): void
     {
+        $child = $this->subdirectory($subdirectory);
+
+        if (!$child->isEmpty()) {
+            throw FilesystemException::unableToDelete($child->asString());
+        }
+
+        $this->subdirectories[$subdirectory]->deleted = true;
         unset($this->subdirectories[$subdirectory]);
     }
 
     public function subdirectory(string $subdirectory): Directory
     {
-        return new self($this->path . '/' . $subdirectory);
+        $this->ensureExists();
+
+        return $this->subdirectories[$subdirectory] ?? throw FilesystemException::directoryDoesNotExist($subdirectory);
     }
 
     public function parentDirectory(): Directory
     {
-        return new self(dirname($this->path));
+        $this->ensureExists();
+
+        if (dirname($this->path) === $this->path) {
+            return $this;
+        }
+
+        if ($this->parent === null) {
+            $this->parent = new self(dirname($this->path));
+            $this->parent->subdirectories[basename($this->path)] = $this;
+        }
+
+        return $this->parent;
     }
 
     public function isEmpty(): bool
     {
-        return count($this->files) === 0 && count($this->subdirectories) === 0;
+        $this->ensureExists();
+
+        return $this->files === [] && $this->subdirectories === [];
     }
 
     public function allFiles(): array
     {
-        return array_values($this->files);
+        $this->ensureExists();
+
+        return array_values($this->files + $this->subdirectories);
     }
 
     public function allFilesRecursively(): array
     {
-        return array_merge($this->files, $this->subdirectories);
+        $this->ensureExists();
+        $files = array_values($this->files);
+
+        foreach ($this->subdirectories as $directory) {
+            array_push($files, ...$directory->allFilesRecursively());
+        }
+
+        return $files;
     }
 
     public function deleteAllFiles(): void
     {
+        $this->ensureExists();
         $this->files = [];
     }
 
     public function deleteAllFilesAndDirectoriesRecursively(): void
     {
-        $this->files = [];
-        $this->subdirectories = [];
+        $this->deleteAllFiles();
+
+        foreach ($this->subdirectories as $directory) {
+            $directory->deleteAllFilesAndDirectoriesRecursively();
+        }
+
+        if ($this->parent !== null) {
+            unset($this->parent->subdirectories[basename($this->path)]);
+        }
+
+        $this->deleted = true;
+    }
+
+    private function childPath(string $name): string
+    {
+        return rtrim($this->path, '/') . '/' . $name;
+    }
+
+    private function ensureExists(): void
+    {
+        if ($this->deleted) {
+            throw FilesystemException::directoryDoesNotExistAnyMore($this->path);
+        }
     }
 
     public function asString(): string
     {
+        $this->ensureExists();
+
         return $this->path;
     }
 }

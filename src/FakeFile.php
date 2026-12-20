@@ -18,26 +18,35 @@ final class FakeFile implements File
     public function __construct(
         private string $filename,
         private string $content,
-        private mixed  $require = null
+        private mixed $require = null,
+        private readonly ?Directory $directory = null
     ) {}
 
     public function isFile(): bool
     {
+        $this->ensureExists();
+
         return true;
     }
 
     public function isDirectory(): bool
     {
+        $this->ensureExists();
+
         return false;
     }
 
     public function directory(): Directory
     {
-        return new FakeDirectory(dirname($this->filename));
+        $this->ensureExists();
+
+        return $this->directory ?? new FakeDirectory(dirname($this->filename));
     }
 
     public function require(): mixed
     {
+        $this->ensureExists();
+
         if ($this->require !== null) {
             return $this->require;
         }
@@ -60,12 +69,23 @@ final class FakeFile implements File
 
     public function load(): string
     {
+        $this->ensureExists();
+
         return $this->content;
     }
 
     public function overwrite(string $content): void
     {
+        $this->ensureExists();
+
         $this->content = $content;
+    }
+
+    private function ensureExists(): void
+    {
+        if ($this->directory !== null && !$this->directory->exists(basename($this->filename))) {
+            throw FilesystemException::fileDoesNotExistAnyMore($this->filename);
+        }
     }
 
     public function asString(): string

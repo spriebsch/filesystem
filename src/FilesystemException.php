@@ -60,6 +60,11 @@ class FilesystemException extends RuntimeException
         return new self(sprintf('Failed to create file "%s"', $filename));
     }
 
+    public static function unableToDelete(string $path): self
+    {
+        return new self(sprintf('Unable to delete "%s"', $path));
+    }
+
     public static function unableToLoad(string $filename): self
     {
         return new self(sprintf('Unable to load file "%s"', $filename));
